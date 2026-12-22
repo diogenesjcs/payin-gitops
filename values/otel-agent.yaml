@@ -1,0 +1,85 @@
+# Coletor de nó (ADR-0019; spec 006, research R3). Só lê e repassa: atributos k8s, redação e amostragem
+# ficam no coletor central.
+fullnameOverride: otel-agent
+nameOverride: otel-agent
+mode: daemonset
+
+image:
+  repository: otel/opentelemetry-collector-k8s
+  tag: 0.167.0
+command:
+  name: otelcol-k8s
+
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {memory: 256Mi}
+
+# Também no control-plane.
+tolerations:
+  - {key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}
+
+service:
+  enabled: false
+ports:
+  otlp: {enabled: false}
+  otlp-http: {enabled: false}
+  jaeger-compact: {enabled: false}
+  jaeger-thrift: {enabled: false}
+  jaeger-grpc: {enabled: false}
+  zipkin: {enabled: false}
+
+presets:
+  logsCollection:
+    enabled: true
+    # Reinício do coletor continua de onde parou.
+    storeCheckpoints: true
+  hostMetrics:
+    enabled: true
+  kubeletMetrics:
+    enabled: true
+
+config:
+  receivers:
+    jaeger: null
+    zipkin: null
+    otlp: null
+    prometheus: null
+    file_log:
+      # Sem laço: a coleta não lê os próprios coletores nem o que o ClickHouse registra ao gravar logs.
+      exclude:
+        - /var/log/pods/observability_otel-*/*/*.log
+        - /var/log/pods/observability_chi-*/*/*.log
+        - /var/log/pods/observability_signoz-otel-collector-*/*/*.log
+    kubelet_stats:
+      insecure_skip_verify: true # certificado do kubelet do kind é autoassinado
+      collection_interval: 30s
+    host_metrics:
+      collection_interval: 30s
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+    resource/no:
+      attributes:
+        - {key: k8s.node.name, value: "${env:OTEL_K8S_NODE_NAME}", action: upsert}
+        - {key: host.name, value: "${env:OTEL_K8S_NODE_NAME}", action: upsert}
+    batch:
+      timeout: 2s
+  exporters:
+    debug: null
+    otlp_grpc/gateway:
+      endpoint: otel-gateway:4317
+      tls: {insecure: true}
+      retry_on_failure: {max_elapsed_time: 300s}
+  service:
+    pipelines:
+      logs:
+        receivers: [file_log]
+        processors: [memory_limiter, resource/no, batch]
+        exporters: [otlp_grpc/gateway]
+      metrics:
+        receivers: [host_metrics, kubelet_stats]
+        processors: [memory_limiter, resource/no, batch]
+        exporters: [otlp_grpc/gateway]
+      traces: null

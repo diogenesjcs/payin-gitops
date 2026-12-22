@@ -1,0 +1,263 @@
+# Coletor central (ADR-0019; spec 006, research R3 e R4).
+# Uma réplica: a amostragem precisa ver o trace inteiro.
+fullnameOverride: otel-gateway
+nameOverride: otel-gateway
+mode: deployment
+replicaCount: 1
+
+image:
+  # A distribuição k8s não traz o receptor do Kafka.
+  repository: otel/opentelemetry-collector-contrib
+  tag: 0.167.0
+command:
+  name: otelcol-contrib
+
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 512Mi}
+
+extraEnvs:
+  - name: KAFKA_DEV_PASSWORD
+    valueFrom: {secretKeyRef: {name: otel-kafka, key: dev}}
+  - name: KAFKA_HML_PASSWORD
+    valueFrom: {secretKeyRef: {name: otel-kafka, key: hml}}
+
+ports:
+  jaeger-compact: {enabled: false}
+  jaeger-thrift: {enabled: false}
+  jaeger-grpc: {enabled: false}
+  zipkin: {enabled: false}
+
+presets:
+  # RBAC de leitura do k8s_cluster; o receptor é configurado abaixo.
+  clusterMetrics:
+    enabled: true
+
+clusterRole:
+  create: true
+  rules:
+    - apiGroups: [""]
+      resources: [pods, namespaces, nodes]
+      verbs: [get, list, watch]
+    - apiGroups: [apps]
+      resources: [replicasets, deployments, statefulsets, daemonsets]
+      verbs: [get, list, watch]
+    - apiGroups: [batch]
+      resources: [jobs]
+      verbs: [get, list, watch]
+
+config:
+  receivers:
+    jaeger: null
+    zipkin: null
+    # Métricas do PostgreSQL publicadas por cada instância do CloudNativePG.
+    prometheus:
+      config:
+        scrape_configs:
+          - job_name: postgresql
+            scrape_interval: 30s
+            kubernetes_sd_configs:
+              - role: pod
+                namespaces:
+                  names: [payin-dev, payin-hml]
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_label_cnpg_io_podRole]
+                regex: instance
+                action: keep
+              - source_labels: [__meta_kubernetes_pod_container_port_name]
+                regex: metrics
+                action: keep
+              - source_labels: [__meta_kubernetes_namespace]
+                target_label: namespace
+              - source_labels: [__meta_kubernetes_pod_name]
+                target_label: pod
+              - source_labels: [__meta_kubernetes_namespace]
+                regex: payin-(.+)
+                target_label: environment
+                replacement: $$1
+    kafka_metrics/dev:
+      brokers: [kafka-kafka-bootstrap.payin-dev.svc.cluster.local:9092]
+      cluster_alias: dev
+      collection_interval: 30s
+      scrapers: [brokers, topics, consumers]
+      auth:
+        sasl:
+          mechanism: SCRAM-SHA-512
+          username: otel
+          password: ${env:KAFKA_DEV_PASSWORD}
+    kafka_metrics/hml:
+      brokers: [kafka-kafka-bootstrap.payin-hml.svc.cluster.local:9092]
+      cluster_alias: hml
+      collection_interval: 30s
+      scrapers: [brokers, topics, consumers]
+      auth:
+        sasl:
+          mechanism: SCRAM-SHA-512
+          username: otel
+          password: ${env:KAFKA_HML_PASSWORD}
+
+  connectors:
+    # Chamadas, erros e duração antes da amostragem: as métricas do SigNoz vêm depois dela e contam a menos.
+    span_metrics:
+      namespace: payin.spans
+      aggregation_temporality: AGGREGATION_TEMPORALITY_DELTA
+      metrics_flush_interval: 15s
+      histogram:
+        explicit:
+          buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 200ms, 300ms, 500ms, 1s, 2s, 5s, 10s]
+      dimensions:
+        - name: deployment.environment.name
+        - name: http.route
+    forward/amostragem: {}
+
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+    k8s_attributes:
+      auth_type: serviceAccount
+      extract:
+        metadata: [k8s.namespace.name, k8s.pod.name, k8s.pod.uid, k8s.node.name, k8s.deployment.name, k8s.statefulset.name, k8s.daemonset.name, k8s.job.name]
+        labels:
+          - {tag_name: deployment.environment.name, key: payin.io/environment, from: namespace}
+          - {tag_name: service.name, key: app.kubernetes.io/name, from: pod}
+      pod_association:
+        - sources: [{from: resource_attribute, name: k8s.pod.uid}]
+        - sources: [{from: connection}]
+    # O SigNoz agrupa serviços pelo nome antigo do atributo de ambiente.
+    transform/ambiente:
+      error_mode: ignore
+      log_statements: &amb
+        - set(resource.attributes["deployment.environment"], resource.attributes["deployment.environment.name"]) where resource.attributes["deployment.environment.name"] != nil
+      trace_statements: *amb
+      metric_statements: *amb
+    # Log JSON vira mapa: a redação enxerga as chaves, e trace_id liga o log ao trace.
+    transform/json:
+      error_mode: ignore
+      log_statements:
+        - context: log
+          conditions:
+            - IsString(log.body) and IsMatch(log.body, "^\\s*\\{")
+          statements:
+            - set(log.body, ParseJSON(log.body))
+        - context: log
+          conditions:
+            - IsMap(log.body)
+          statements:
+            - set(log.trace_id.string, log.body["trace_id"]) where IsMatch(log.body["trace_id"], "^[0-9a-f]{32}$")
+            - set(log.span_id.string, log.body["span_id"]) where IsMatch(log.body["span_id"], "^[0-9a-f]{16}$")
+            - set(log.severity_text, ToUpperCase(log.body["level"])) where IsString(log.body["level"])
+    # Dados sensíveis (research R4). Defesa adicional: o serviço continua obrigado a não registrá-los.
+    redaction:
+      allow_all_keys: true
+      redact_all_types: true
+      summary: silent
+      blocked_key_patterns:
+        - '(?i)(?:authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key)'
+        - '(?i)(?:^|[._-])(?:access|refresh|id|auth|session)?[_-]?token$'
+        - '(?i)(?:^|[._-])(?:cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)$'
+      blocked_values:
+        # cartão de 16 dígitos
+        - '\b(?:4\d{3}|5\d{3}|2[2-7]\d{2}|6\d{3})[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}\b'
+        # cartão Amex
+        - '\b3[47]\d{2}[ -]?\d{6}[ -]?\d{5}\b'
+        # cartão Diners
+        - '\b3[0689]\d{2}[ -]?\d{6}[ -]?\d{4}\b'
+        # CPF com pontuação
+        - '\b\d{3}\.\d{3}\.\d{3}-\d{2}\b'
+        # CNPJ com pontuação, inclusive alfanumérico
+        - '\b[0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}/[0-9A-Z]{4}-\d{2}\b'
+        # JWT
+        - '\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*'
+        # credencial de Authorization
+        - '(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}'
+    # Onde o processador acima não chega: texto livre, nome do span e eventos.
+    transform/texto:
+      error_mode: ignore
+      log_statements:
+        - context: log
+          conditions:
+            - IsString(log.body)
+          statements:
+            - 'replace_pattern(log.body, "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)\\d{11,19}\\b", "$$1$$2****")'
+            - 'replace_pattern(log.body, "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
+            - 'replace_pattern(log.body, "\\b(?:4\\d{3}|5\\d{3}|2[2-7]\\d{2}|6\\d{3})[ -]?\\d{4}[ -]?\\d{4}[ -]?\\d{4}\\b", "****")'
+            - 'replace_pattern(log.body, "\\b3[47]\\d{2}[ -]?\\d{6}[ -]?\\d{5}\\b", "****")'
+            - 'replace_pattern(log.body, "\\b3[0689]\\d{2}[ -]?\\d{6}[ -]?\\d{4}\\b", "****")'
+            - 'replace_pattern(log.body, "\\b\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}\\b", "****")'
+            - 'replace_pattern(log.body, "\\b[0-9A-Z]{2}\\.[0-9A-Z]{3}\\.[0-9A-Z]{3}/[0-9A-Z]{4}-\\d{2}\\b", "****")'
+            - 'replace_pattern(log.body, "\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*", "****")'
+            - 'replace_pattern(log.body, "(?i)\\b(?:bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", "****")'
+      trace_statements:
+        - context: span
+          statements:
+            - 'replace_pattern(span.name, "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)\\d{11,19}\\b", "$$1$$2****")'
+            - 'replace_pattern(span.name, "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
+            - 'replace_pattern(span.name, "\\b(?:4\\d{3}|5\\d{3}|2[2-7]\\d{2}|6\\d{3})[ -]?\\d{4}[ -]?\\d{4}[ -]?\\d{4}\\b", "****")'
+            - 'replace_pattern(span.name, "\\b3[47]\\d{2}[ -]?\\d{6}[ -]?\\d{5}\\b", "****")'
+            - 'replace_pattern(span.name, "\\b3[0689]\\d{2}[ -]?\\d{6}[ -]?\\d{4}\\b", "****")'
+            - 'replace_pattern(span.name, "\\b\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}\\b", "****")'
+            - 'replace_pattern(span.name, "\\b[0-9A-Z]{2}\\.[0-9A-Z]{3}\\.[0-9A-Z]{3}/[0-9A-Z]{4}-\\d{2}\\b", "****")'
+            - 'replace_pattern(span.name, "\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*", "****")'
+            - 'replace_pattern(span.name, "(?i)\\b(?:bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", "****")'
+            - 'replace_pattern(span.status.message, "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)\\d{11,19}\\b", "$$1$$2****")'
+            - 'replace_pattern(span.status.message, "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
+            - 'replace_pattern(span.status.message, "\\b(?:4\\d{3}|5\\d{3}|2[2-7]\\d{2}|6\\d{3})[ -]?\\d{4}[ -]?\\d{4}[ -]?\\d{4}\\b", "****")'
+            - 'replace_pattern(span.status.message, "\\b3[47]\\d{2}[ -]?\\d{6}[ -]?\\d{5}\\b", "****")'
+            - 'replace_pattern(span.status.message, "\\b3[0689]\\d{2}[ -]?\\d{6}[ -]?\\d{4}\\b", "****")'
+            - 'replace_pattern(span.status.message, "\\b\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}\\b", "****")'
+            - 'replace_pattern(span.status.message, "\\b[0-9A-Z]{2}\\.[0-9A-Z]{3}\\.[0-9A-Z]{3}/[0-9A-Z]{4}-\\d{2}\\b", "****")'
+            - 'replace_pattern(span.status.message, "\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*", "****")'
+            - 'replace_pattern(span.status.message, "(?i)\\b(?:bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", "****")'
+        - context: spanevent
+          statements:
+            - 'replace_all_patterns(spanevent.attributes, "value", "\\b(?:4\\d{3}|5\\d{3}|2[2-7]\\d{2}|6\\d{3})[ -]?\\d{4}[ -]?\\d{4}[ -]?\\d{4}\\b", "****")'
+            - 'replace_all_patterns(spanevent.attributes, "value", "\\b3[47]\\d{2}[ -]?\\d{6}[ -]?\\d{5}\\b", "****")'
+            - 'replace_all_patterns(spanevent.attributes, "value", "\\b3[0689]\\d{2}[ -]?\\d{6}[ -]?\\d{4}\\b", "****")'
+            - 'replace_all_patterns(spanevent.attributes, "value", "\\b\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}\\b", "****")'
+            - 'replace_all_patterns(spanevent.attributes, "value", "\\b[0-9A-Z]{2}\\.[0-9A-Z]{3}\\.[0-9A-Z]{3}/[0-9A-Z]{4}-\\d{2}\\b", "****")'
+            - 'replace_all_patterns(spanevent.attributes, "value", "\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*", "****")'
+            - 'replace_all_patterns(spanevent.attributes, "value", "(?i)\\b(?:bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", "****")'
+            - 'replace_all_patterns(spanevent.attributes, "value", "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)\\d{11,19}\\b", "$$1$$2****")'
+            - 'replace_all_patterns(spanevent.attributes, "value", "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
+    tail_sampling:
+      decision_wait: 10s
+      num_traces: 20000
+      policies:
+        - {name: erros, type: status_code, status_code: {status_codes: [ERROR]}}
+        - {name: lentos, type: latency, latency: {threshold_ms: 1000}}
+        - {name: demais, type: probabilistic, probabilistic: {sampling_percentage: 20}}
+    batch:
+      timeout: 2s
+
+  exporters:
+    debug: null
+    otlp_grpc/signoz:
+      endpoint: signoz-otel-collector:4317
+      tls: {insecure: true}
+      sending_queue: {queue_size: 2000}
+      retry_on_failure: {max_elapsed_time: 300s}
+
+  service:
+    pipelines:
+      logs:
+        receivers: [otlp]
+        processors: [memory_limiter, k8s_attributes, transform/ambiente, transform/json, redaction, transform/texto, batch]
+        exporters: [otlp_grpc/signoz]
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, k8s_attributes, transform/ambiente, redaction, transform/texto]
+        exporters: [span_metrics, forward/amostragem]
+      traces/amostrados:
+        receivers: [forward/amostragem]
+        processors: [tail_sampling, batch]
+        exporters: [otlp_grpc/signoz]
+      metrics:
+        receivers: [otlp, k8s_cluster, prometheus, kafka_metrics/dev, kafka_metrics/hml]
+        processors: [memory_limiter, k8s_attributes, transform/ambiente, batch]
+        exporters: [otlp_grpc/signoz]
+      metrics/spans:
+        receivers: [span_metrics]
+        processors: [batch]
+        exporters: [otlp_grpc/signoz]
