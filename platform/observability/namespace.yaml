@@ -1,0 +1,7 @@
+# Telemetria do cluster (ADR-0019; spec 006). O cluster.sh cria o namespace antes, com o ConfigMap payin-ca.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    payin.io/owner: plataforma

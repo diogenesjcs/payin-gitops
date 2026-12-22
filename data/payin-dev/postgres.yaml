@@ -60,6 +60,8 @@ spec:
     parameters:
       shared_buffers: 64MB
       max_connections: "100"
+      # A réplica nova espera um checkpoint do primário; espalhado, levava 209 s na recriação (spec 006, T001).
+      checkpoint_completion_target: "0"
   managed:
     roles:
       - name: prova

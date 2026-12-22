@@ -6,7 +6,7 @@ metadata:
   name: openbao-platform
 spec:
   conditions:
-    - namespaces: [argocd, cert-manager, gitlab-runner]
+    - namespaces: [argocd, cert-manager, gitlab-runner, observability]
   provider:
     vault:
       server: https://vault.localtest.me
