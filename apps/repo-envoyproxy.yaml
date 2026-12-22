@@ -1,0 +1,15 @@
+# Repositório OCI público do chart do Envoy Gateway (sem credencial). Antes das aplicações.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: repo-envoyproxy
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+stringData:
+  type: helm
+  name: envoyproxy
+  url: docker.io/envoyproxy
+  enableOCI: "true"
