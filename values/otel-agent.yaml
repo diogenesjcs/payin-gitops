@@ -64,22 +64,23 @@ config:
       attributes:
         - {key: k8s.node.name, value: "${env:OTEL_K8S_NODE_NAME}", action: upsert}
         - {key: host.name, value: "${env:OTEL_K8S_NODE_NAME}", action: upsert}
-    batch:
-      timeout: 2s
   exporters:
     debug: null
     otlp_grpc/gateway:
       endpoint: otel-gateway:4317
       tls: {insecure: true}
+      # Agrupa no exportador: o processador batch está obsoleto.
+      sending_queue:
+        batch: {flush_timeout: 2s, min_size: 2000, max_size: 8000}
       retry_on_failure: {max_elapsed_time: 300s}
   service:
     pipelines:
       logs:
         receivers: [file_log]
-        processors: [memory_limiter, resource/no, batch]
+        processors: [memory_limiter, resource/no]
         exporters: [otlp_grpc/gateway]
       metrics:
         receivers: [host_metrics, kubelet_stats]
-        processors: [memory_limiter, resource/no, batch]
+        processors: [memory_limiter, resource/no]
         exporters: [otlp_grpc/gateway]
       traces: null
