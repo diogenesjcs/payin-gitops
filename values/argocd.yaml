@@ -1,0 +1,54 @@
+# Argo CD (ADR-0007), gerido pela aplicação argocd. Parte disto repete o bootstrap do payin-infra
+# (cluster/argocd-bootstrap.yaml), que instala a primeira vez.
+global:
+  domain: argocd.localtest.me
+
+configs:
+  params:
+    # TLS termina no Gateway do cluster.
+    server.insecure: true
+  cm:
+    # Só SSO pelo Keycloak (FR-007); o client secret vem do ExternalSecret argocd-oidc.
+    admin.enabled: false
+    oidc.config: |
+      name: Keycloak
+      issuer: https://sso.localtest.me/realms/corp
+      clientID: argocd
+      clientSecret: $argocd-oidc:clientSecret
+      requestedScopes: ["openid", "profile", "email", "groups"]
+    # Sem verificação de saúde, ondas de Applications não esperam umas pelas outras.
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status
+        if obj.status.health.message ~= nil then
+          hs.message = obj.status.health.message
+        end
+      end
+      return hs
+  rbac:
+    policy.default: role:readonly
+    policy.csv: |
+      g, platform-admins, role:admin
+    scopes: "[groups]"
+  # argocd-tls-certs-cm (CA local para o GitLab) vem do cluster.sh: a CA é da estação, não do Git.
+  tls:
+    create: false
+
+dex:
+  enabled: false
+notifications:
+  enabled: false
+
+# O servidor confia na CA local (OIDC com o Keycloak): Go lê também os arquivos de /etc/ssl/certs.
+server:
+  volumes:
+    - name: payin-ca
+      configMap:
+        name: payin-ca
+  volumeMounts:
+    - name: payin-ca
+      mountPath: /etc/ssl/certs/payin-ca.crt
+      subPath: ca.crt
