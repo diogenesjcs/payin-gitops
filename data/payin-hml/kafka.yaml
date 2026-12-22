@@ -1,0 +1,111 @@
+# Kafka de payin-hml (ADR-0015; spec 005, research R4): KRaft, 3 nó(s), só listener interno com SCRAM,
+# ACLs por usuário; tópicos e usuários declarados aqui; senhas de kv/hml/<usuário>/kafka.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: dual
+  namespace: payin-hml
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  replicas: 3
+  roles: [controller, broker]
+  storage:
+    type: persistent-claim
+    size: 2Gi
+    deleteClaim: true
+  resources:
+    requests: {cpu: 100m, memory: 640Mi}
+    limits: {memory: 1Gi}
+  jvmOptions:
+    -Xms: 256m
+    -Xmx: 512m
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: kafka
+  namespace: payin-hml
+spec:
+  kafka:
+    version: 4.4.0
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+        authentication:
+          type: scram-sha-512
+    authorization:
+      type: simple
+    config:
+      default.replication.factor: 3
+      min.insync.replicas: 2
+      offsets.topic.replication.factor: 3
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2
+      auto.create.topics.enable: false
+  entityOperator:
+    topicOperator:
+      resources:
+        requests: {cpu: 20m, memory: 128Mi}
+        limits: {memory: 256Mi}
+    userOperator:
+      resources:
+        requests: {cpu: 20m, memory: 128Mi}
+        limits: {memory: 256Mi}
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: payin.platform.probe.v1
+  namespace: payin-hml
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  partitions: 3
+  replicas: 3
+  config:
+    retention.ms: 86400000
+    min.insync.replicas: 2
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kafka-prova
+  namespace: payin-hml
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao-hml
+  target:
+    name: kafka-prova
+  data:
+    - secretKey: password
+      remoteRef:
+        key: hml/prova/kafka
+        property: password
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: prova
+  namespace: payin-hml
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  authentication:
+    type: scram-sha-512
+    password:
+      valueFrom:
+        secretKeyRef:
+          name: kafka-prova
+          key: password
+  authorization:
+    type: simple
+    acls:
+      - resource: {type: topic, name: payin.platform.probe., patternType: prefix}
+        operations: [Describe, Read, Write]
+      - resource: {type: group, name: prova, patternType: prefix}
+        operations: [Describe, Read]
