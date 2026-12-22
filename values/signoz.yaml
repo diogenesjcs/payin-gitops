@@ -41,7 +41,7 @@ signoz:
     limits: {memory: 768Mi}
   env:
     # Login no Gateway (Keycloak e grupo); aqui, toda requisição é do usuário root. A única barreira é
-    # quem alcança a porta 8080: ver platform/observability/network-policies.yaml e edge.yaml.
+    # quem alcança a porta 8080: ver platform/observability/network-policies.yaml e telemetry/signoz/edge.yaml.
     SIGNOZ_IDENTN_IMPERSONATION_ENABLED: "true"
     SIGNOZ_IDENTN_TOKENIZER_ENABLED: "false"
     SIGNOZ_IDENTN_APIKEY_ENABLED: "false"
