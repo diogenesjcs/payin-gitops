@@ -113,3 +113,47 @@ spec:
         operations: [Describe, Read, Write]
       - resource: {type: group, name: prova, patternType: prefix}
         operations: [Describe, Read]
+---
+# Coletor central (spec 006, FR-007): só metadados e atraso de consumo, sem ler mensagens.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kafka-otel
+  namespace: payin-dev
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao-dev
+  target:
+    name: kafka-otel
+  data:
+    - secretKey: password
+      remoteRef:
+        key: dev/otel/kafka
+        property: password
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: otel
+  namespace: payin-dev
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  authentication:
+    type: scram-sha-512
+    password:
+      valueFrom:
+        secretKeyRef:
+          name: kafka-otel
+          key: password
+  authorization:
+    type: simple
+    acls:
+      - resource: {type: topic, name: "*", patternType: literal}
+        operations: [Describe, DescribeConfigs]
+      - resource: {type: group, name: "*", patternType: literal}
+        operations: [Describe]
+      - resource: {type: cluster}
+        operations: [Describe, DescribeConfigs]
