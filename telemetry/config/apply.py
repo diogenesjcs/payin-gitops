@@ -57,7 +57,7 @@ def same(want, have):
     return want == have or (not want and not have)
 
 
-def reconcile(kind, list_path, path, items, key, prefix):
+def reconcile(kind, list_path, path, items, key, prefix, create_only=()):
     current, offset = [], 0
     while True:
         page = call("GET", f"{list_path}?limit=100&offset={offset}")["data"]
@@ -82,7 +82,7 @@ def reconcile(kind, list_path, path, items, key, prefix):
         if same(item, call("GET", f"{path}/{ids[0]}")["data"]):
             print(f"igual: {name}")
         else:
-            call("PUT", f"{path}/{ids[0]}", item)
+            call("PUT", f"{path}/{ids[0]}", {k: v for k, v in item.items() if k not in create_only})
             print(f"atualizado: {name}")
     for name, ids in by_name.items():
         if name.startswith(prefix):
@@ -145,7 +145,8 @@ def main():
     dashboards = [load(os.path.basename(p)) for p in sorted(glob.glob(os.path.join(DIR, "dashboard-*.json")))]
     wait_ready()
     retention(settings["retentionDays"])
-    reconcile("channels", "/api/v2/notification_channels", "/api/v2/notification_channels", load("channels.json"), "name", "payin-")
+    reconcile("channels", "/api/v2/notification_channels", "/api/v2/notification_channels", load("channels.json"), "name", "payin-",
+              create_only=("name",))  # a atualização recusa o nome
     # As regras são listadas na v3 e alteradas na v2.
     reconcile("rules", "/api/v3/rules", "/api/v2/rules", load("rules.json"), "alert", "payin: ")
     reconcile("dashboards", "/api/v2/dashboards", "/api/v2/dashboards", dashboards, "name", "payin-")
