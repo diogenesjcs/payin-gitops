@@ -1,0 +1,186 @@
+# Apicurio Registry de payin-hml (ADR-0016; spec 005, research R5): schemas no PostgreSQL do ambiente,
+# login pelo Keycloak (realm corp), leitura anônima, papéis pelos grupos; regra global BACKWARD por Job.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: payin-ca
+  namespace: payin-hml
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao-hml
+  target:
+    name: payin-ca
+  data:
+    - secretKey: ca.crt
+      remoteRef:
+        key: hml/ca
+        property: ca.crt
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: apicurio-platform
+  namespace: payin-hml
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao-hml
+  target:
+    name: apicurio-platform
+  dataFrom:
+    - extract:
+        key: hml/apicurio/platform
+---
+apiVersion: registry.apicur.io/v1
+kind: ApicurioRegistry3
+metadata:
+  name: registry
+  namespace: payin-hml
+spec:
+  app:
+    ingress:
+      enabled: false
+    storage:
+      type: postgresql
+      sql:
+        dataSource:
+          url: jdbc:postgresql://pg-rw:5432/apicurio
+          username: apicurio
+          password:
+            name: db-apicurio
+            key: password
+    auth:
+      enabled: true
+      authServerUrl: https://sso.localtest.me/realms/corp
+      appClientId: apicurio-api
+      uiClientId: apicurio-ui
+      redirectUri: https://schemas.hml.localtest.me
+      logoutUrl: https://schemas.hml.localtest.me
+      anonymousReadsEnabled: true
+      tls:
+        tlsVerificationType: required
+      authz:
+        enabled: true
+        roles:
+          source: token
+          admin: platform-admins
+          developer: payin-devs
+          readOnly: payin-oncall
+    env:
+      # Papéis pela claim groups do realm corp; CA local para falar com o Keycloak.
+      - name: QUARKUS_OIDC_ROLES_ROLE_CLAIM_PATH
+        value: groups
+      - name: QUARKUS_TLS_TRUST_STORE_PEM_CERTS
+        value: /etc/payin-ca/ca.crt
+    podTemplateSpec:
+      metadata:
+        labels:
+          payin.io/sso: "true"
+      spec:
+        containers:
+          - name: apicurio-registry-app
+            resources:
+              requests: {cpu: 100m, memory: 384Mi}
+              limits: {memory: 768Mi}
+            volumeMounts:
+              - name: payin-ca
+                mountPath: /etc/payin-ca
+                readOnly: true
+        volumes:
+          - name: payin-ca
+            secret:
+              secretName: payin-ca
+  ui:
+    ingress:
+      enabled: false
+    env:
+      - name: REGISTRY_API_URL
+        value: https://schemas.hml.localtest.me/apis/registry/v3
+    podTemplateSpec:
+      spec:
+        containers:
+          - name: apicurio-registry-ui
+            resources:
+              requests: {cpu: 10m, memory: 32Mi}
+              limits: {memory: 128Mi}
+---
+# https://schemas.hml.localtest.me: /apis vai para a API; o resto, para a interface (mesma origem).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: schemas
+  namespace: payin-hml
+spec:
+  parentRefs:
+    - name: payin
+      namespace: envoy-gateway-system
+      sectionName: https-hml
+  hostnames:
+    - schemas.hml.localtest.me
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /apis}
+      backendRefs:
+        - name: registry-app-service
+          port: 8080
+    - backendRefs:
+        - name: registry-ui-service
+          port: 8080
+---
+# Regra global COMPATIBILITY=BACKWARD (o CRD não tem campo): cria ou corrige pela API a cada sync.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: registry-global-rules
+  namespace: payin-hml
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        payin.io/sso: "true"
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: rules
+          image: docker.io/curlimages/curl:8.11.1
+          envFrom:
+            - secretRef:
+                name: apicurio-platform
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              API=http://registry-app-service:8080/apis/registry/v3/admin/rules
+              TOKEN=$(curl -sf --cacert /etc/payin-ca/ca.crt \
+                https://sso.localtest.me/realms/corp/protocol/openid-connect/token \
+                -d grant_type=client_credentials -d client_id="$client_id" \
+                --data-urlencode client_secret="$client_secret" \
+                | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
+              AUTH="Authorization: Bearer $TOKEN"
+              code=$(curl -s -o /tmp/r -w '%{http_code}' -H "$AUTH" $API/COMPATIBILITY)
+              if [ "$code" = 404 ]; then
+                curl -sf -H "$AUTH" -H 'Content-Type: application/json' \
+                  -d '{"ruleType":"COMPATIBILITY","config":"BACKWARD"}' $API
+                echo "regra criada"
+              elif grep -q '"BACKWARD"' /tmp/r; then
+                echo "regra já existe"
+              else
+                curl -sf -X PUT -H "$AUTH" -H 'Content-Type: application/json' \
+                  -d '{"ruleType":"COMPATIBILITY","config":"BACKWARD"}' $API/COMPATIBILITY
+                echo "regra corrigida"
+              fi
+          volumeMounts:
+            - name: payin-ca
+              mountPath: /etc/payin-ca
+              readOnly: true
+      volumes:
+        - name: payin-ca
+          secret:
+            secretName: payin-ca

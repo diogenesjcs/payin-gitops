@@ -94,17 +94,18 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: strimzi-system
 ---
-# Só o Apicurio sai do cluster, em 443, para o Keycloak pela borda corporativa; redes de pods e de
-# serviços ficam de fora, então o outro ambiente continua inalcançável.
+# Só pods com payin.io/sso=true (Apicurio, Job da regra global, prova) saem do cluster, em 443, para o
+# Keycloak pela borda corporativa; redes de pods e de serviços ficam de fora, então o outro ambiente
+# continua inalcançável.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-registry-egress
+  name: allow-sso-egress
   namespace: payin-dev
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/part-of: apicurio-registry
+      payin.io/sso: "true"
   policyTypes: [Egress]
   egress:
     - to:
