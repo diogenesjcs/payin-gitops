@@ -140,6 +140,11 @@ config:
           conditions:
             - IsString(log.body) and IsMatch(log.body, "^\\s*\\{")
           statements:
+            # "chave=valor" dentro das mensagens, em qualquer nível; só troca trechos internos de textos,
+            # então o JSON continua válido.
+            - 'replace_pattern(log.body, "(?i)\\b(?:bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", "****")'
+            - 'replace_pattern(log.body, "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\\\\\"\\s*[:=]\\s*(?:\\\\\")?|\\s*[:=]\\s*)(?:\\d{11,19}|[0-9A-Z]{12}\\d{2})\\b", "$$1$$2****")'
+            - 'replace_pattern(log.body, "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\\\\\"\\s*[:=]\\s*(?:\\\\\")?|\\s*[:=]\\s*)[^\\s\",;}\\\\]+", "$$1$$2****")'
             - set(log.body, ParseJSON(log.body))
         - context: log
           conditions:
@@ -190,6 +195,10 @@ config:
             - 'replace_pattern(log.body, "(?i)\\b(?:bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", "****")'
             - 'replace_pattern(log.body, "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)(?:\\d{11,19}|[0-9A-Z]{12}\\d{2})\\b", "$$1$$2****")'
             - 'replace_pattern(log.body, "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
+        - context: log
+          statements:
+            - 'replace_all_patterns(log.attributes, "value", "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)(?:\\d{11,19}|[0-9A-Z]{12}\\d{2})\\b", "$$1$$2****")'
+            - 'replace_all_patterns(log.attributes, "value", "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
       trace_statements:
         - context: span
           statements:
@@ -211,6 +220,8 @@ config:
             - 'replace_pattern(span.status.message, "(?i)\\b(?:bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", "****")'
             - 'replace_pattern(span.status.message, "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)(?:\\d{11,19}|[0-9A-Z]{12}\\d{2})\\b", "$$1$$2****")'
             - 'replace_pattern(span.status.message, "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
+            - 'replace_all_patterns(span.attributes, "value", "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)(?:\\d{11,19}|[0-9A-Z]{12}\\d{2})\\b", "$$1$$2****")'
+            - 'replace_all_patterns(span.attributes, "value", "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
         - context: spanevent
           statements:
             - 'replace_all_patterns(spanevent.attributes, "value", "\\b(?:4\\d{3}|5\\d{3}|2[2-7]\\d{2}|6\\d{3})[ -]?\\d{4}[ -]?\\d{4}[ -]?\\d{4}\\b", "****")'
