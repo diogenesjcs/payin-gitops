@@ -4,3 +4,8 @@ deployment:
     resources:
       requests: {cpu: 50m, memory: 128Mi}
       limits: {memory: 512Mi}
+# API Backend: endereço do Keycloak, fora do cluster, para o login do SigNoz (spec 006, research R5).
+config:
+  envoyGateway:
+    extensionApis:
+      enableBackend: true

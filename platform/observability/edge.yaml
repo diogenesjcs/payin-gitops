@@ -1,0 +1,104 @@
+# SigNoz em https://signoz.localtest.me, com login no Keycloak feito pelo Envoy (spec 006, research R5).
+# O SigNoz não confere credencial: nunca publicar a rota sem o SecurityPolicy abaixo.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: signoz
+  namespace: observability
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: signoz
+  oidc:
+    provider:
+      issuer: https://sso.localtest.me/realms/corp
+      authorizationEndpoint: https://sso.localtest.me/realms/corp/protocol/openid-connect/auth
+      tokenEndpoint: https://sso.localtest.me/realms/corp/protocol/openid-connect/token
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: keycloak
+          port: 443
+    clientID: signoz
+    clientSecret:
+      name: signoz-oidc
+    scopes: [openid, profile, email]
+    redirectURL: https://signoz.localtest.me/oauth2/callback
+    logoutPath: /oauth2/logout
+    # O token segue no cabeçalho Authorization só para a verificação de grupo abaixo.
+    forwardAccessToken: true
+    # Chamadas da interface com sessão vencida recebem 401 em vez de um redirecionamento.
+    denyRedirect:
+      headers:
+        - name: Sec-Fetch-Mode
+          value: cors
+  jwt:
+    providers:
+      - name: keycloak
+        issuer: https://sso.localtest.me/realms/corp
+        remoteJWKS:
+          uri: https://sso.localtest.me/realms/corp/protocol/openid-connect/certs
+          backendRefs:
+            - group: gateway.envoyproxy.io
+              kind: Backend
+              name: keycloak
+              port: 443
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: grupos-corp
+        action: Allow
+        principal:
+          jwt:
+            provider: keycloak
+            claims:
+              - name: groups
+                valueType: StringArray
+                values: [payin-devs, payin-oncall, platform-admins]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: signoz
+  namespace: observability
+spec:
+  parentRefs:
+    - name: payin
+      namespace: envoy-gateway-system
+  hostnames:
+    - signoz.localtest.me
+  rules:
+    - backendRefs:
+        - name: signoz
+          port: 8080
+---
+# Keycloak do plano corporativo; o CoreDNS resolve o nome para a borda do host.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: keycloak
+  namespace: observability
+spec:
+  endpoints:
+    - fqdn:
+        hostname: sso.localtest.me
+        port: 443
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: keycloak
+  namespace: observability
+spec:
+  targetRefs:
+    - group: gateway.envoyproxy.io
+      kind: Backend
+      name: keycloak
+  validation:
+    hostname: sso.localtest.me
+    # Criado pelo cluster.sh: a CA é da estação.
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: payin-ca

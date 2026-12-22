@@ -1,0 +1,37 @@
+# SigNoz com ClickHouse (ADR-0019; spec 006, research R2). Onda 2: depois do namespace, dos segredos e da
+# rede em platform/observability.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: signoz
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  sources:
+    - repoURL: https://charts.signoz.io
+      chart: signoz
+      targetRevision: 1.1.2
+      helm:
+        releaseName: signoz
+        valueFiles:
+          - $values/values/signoz.yaml
+    - repoURL: https://gitlab.localtest.me/payin/platform/gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: observability
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
