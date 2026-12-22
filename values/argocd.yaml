@@ -8,6 +8,9 @@ configs:
     # TLS termina no Gateway do cluster.
     server.insecure: true
   cm:
+    # Sem webhook do GitLab (o GitLab não alcança o cluster), mudanças chegam por polling: 60 s
+    # mantêm o MR → cluster abaixo de 5 min (SC do US2-2); o padrão é 120 s.
+    timeout.reconciliation: 60s
     # Só SSO pelo Keycloak (FR-007); o client secret vem do ExternalSecret argocd-oidc.
     admin.enabled: false
     oidc.config: |
