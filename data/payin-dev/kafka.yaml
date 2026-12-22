@@ -36,6 +36,10 @@ spec:
         tls: false
         authentication:
           type: scram-sha-512
+        # Sem peers, o Strimzi gera uma NetworkPolicy que aceita qualquer origem no listener;
+        # aqui, só pods do próprio ambiente (spec 005, US5-2).
+        networkPolicyPeers:
+          - podSelector: {}
     authorization:
       type: simple
     config:
