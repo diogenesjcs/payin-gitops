@@ -57,6 +57,8 @@ signoz:
     SIGNOZ_ANALYTICS_ENABLED: "false"
     # Alertas por e-mail no Mailpit, ligado à rede kind pelo cluster.sh.
     signoz_alertmanager_signoz_external__url: https://signoz.localtest.me
+    # Espera curta para agrupar: o padrão de 1 min deixava o e-mail perto do limite de 5 min.
+    SIGNOZ_ALERTMANAGER_SIGNOZ_ROUTE_GROUP__WAIT: 10s
     SIGNOZ_ALERTMANAGER_SIGNOZ_GLOBAL_SMTP__FROM: signoz@payin.test
     SIGNOZ_ALERTMANAGER_SIGNOZ_GLOBAL_SMTP__HELLO: signoz.localtest.me
     SIGNOZ_ALERTMANAGER_SIGNOZ_GLOBAL_SMTP__SMARTHOST: payin-mail:1025

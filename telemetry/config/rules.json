@@ -331,7 +331,7 @@
           {
             "name": "warning",
             "op": "above",
-            "target": 1000,
+            "target": 2000,
             "matchType": "all_the_times",
             "channels": [
               "payin: e-mail"
