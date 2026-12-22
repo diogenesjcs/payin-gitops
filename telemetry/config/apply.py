@@ -146,7 +146,7 @@ def main():
     wait_ready()
     retention(settings["retentionDays"])
     reconcile("channels", "/api/v2/notification_channels", "/api/v2/notification_channels", load("channels.json"), "name", "payin-",
-              create_only=("name",))  # a atualização recusa o nome
+              create_only=("name", "displayName"))  # a atualização só aceita config
     # As regras são listadas na v3 e alteradas na v2.
     reconcile("rules", "/api/v3/rules", "/api/v2/rules", load("rules.json"), "alert", "payin: ")
     reconcile("dashboards", "/api/v2/dashboards", "/api/v2/dashboards", dashboards, "name", "payin-")
