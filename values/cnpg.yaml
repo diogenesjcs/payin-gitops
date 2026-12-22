@@ -1,0 +1,8 @@
+# CloudNativePG (ADR-0014): vigia todos os namespaces; CRDs pelo chart.
+crds:
+  create: true
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {memory: 256Mi}
+monitoring:
+  podMonitorEnabled: false

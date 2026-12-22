@@ -1,0 +1,7 @@
+# Strimzi (ADR-0015): só os ambientes; Kafka em KRaft.
+watchNamespaces:
+  - payin-dev
+  - payin-hml
+resources:
+  requests: {cpu: 50m, memory: 192Mi}
+  limits: {memory: 384Mi}
