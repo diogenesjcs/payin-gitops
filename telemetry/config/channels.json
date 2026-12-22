@@ -1,0 +1,15 @@
+[
+  {
+    "name": "payin-email",
+    "displayName": "payin: e-mail",
+    "config": {
+      "kind": "email",
+      "spec": {
+        "to": "oncall@payin.test",
+        "headers": {
+          "Subject": "[{{ .Status }}] {{ .CommonLabels.alertname }}"
+        }
+      }
+    }
+  }
+]

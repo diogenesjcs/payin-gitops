@@ -1,0 +1,365 @@
+[
+  {
+    "schemaVersion": "v2alpha1",
+    "alert": "payin: prova de alerta",
+    "alertType": "METRIC_BASED_ALERT",
+    "ruleType": "threshold_rule",
+    "description": "Métrica da prova task telemetry:alert-test.",
+    "labels": {
+      "severity": "info"
+    },
+    "annotations": {
+      "summary": "Prova de alerta da telemetria",
+      "description": "Métrica da prova task telemetry:alert-test. Valor: {{$value}}; limite: {{$threshold}}."
+    },
+    "condition": {
+      "compositeQuery": {
+        "queryType": "builder",
+        "panelType": "graph",
+        "unit": "",
+        "queries": [
+          {
+            "type": "builder_query",
+            "spec": {
+              "name": "A",
+              "signal": "metrics",
+              "aggregations": [
+                {
+                  "metricName": "payin_alert_test",
+                  "timeAggregation": "latest",
+                  "spaceAggregation": "max"
+                }
+              ],
+              "groupBy": [],
+              "legend": "",
+              "stepInterval": 60
+            }
+          }
+        ]
+      },
+      "selectedQueryName": "A",
+      "thresholds": {
+        "kind": "basic",
+        "spec": [
+          {
+            "name": "info",
+            "op": "above",
+            "target": 0,
+            "matchType": "last",
+            "channels": [
+              "payin: e-mail"
+            ]
+          }
+        ]
+      }
+    },
+    "evaluation": {
+      "kind": "rolling",
+      "spec": {
+        "evalWindow": "5m",
+        "frequency": "1m"
+      }
+    },
+    "notificationSettings": {
+      "groupBy": [],
+      "renotify": {
+        "enabled": true,
+        "interval": "4h",
+        "alertStates": [
+          "firing"
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": "v2alpha1",
+    "alert": "payin: nó sem memória",
+    "alertType": "METRIC_BASED_ALERT",
+    "ruleType": "threshold_rule",
+    "description": "Memória do nó acima do limite por 5 minutos.",
+    "labels": {
+      "severity": "critical"
+    },
+    "annotations": {
+      "summary": "Nó {{$k8s.node.name}} sem memória",
+      "description": "Memória do nó acima do limite por 5 minutos. Valor: {{$value}}; limite: {{$threshold}}."
+    },
+    "condition": {
+      "compositeQuery": {
+        "queryType": "builder",
+        "panelType": "graph",
+        "unit": "percent",
+        "queries": [
+          {
+            "type": "builder_query",
+            "spec": {
+              "name": "A",
+              "signal": "metrics",
+              "aggregations": [
+                {
+                  "metricName": "k8s.node.memory.working_set",
+                  "timeAggregation": "avg",
+                  "spaceAggregation": "max"
+                }
+              ],
+              "groupBy": [
+                {
+                  "name": "k8s.node.name",
+                  "fieldContext": "resource",
+                  "fieldDataType": "string"
+                }
+              ],
+              "legend": "",
+              "disabled": true,
+              "stepInterval": 60
+            }
+          },
+          {
+            "type": "builder_query",
+            "spec": {
+              "name": "B",
+              "signal": "metrics",
+              "aggregations": [
+                {
+                  "metricName": "k8s.node.memory.available",
+                  "timeAggregation": "avg",
+                  "spaceAggregation": "max"
+                }
+              ],
+              "groupBy": [
+                {
+                  "name": "k8s.node.name",
+                  "fieldContext": "resource",
+                  "fieldDataType": "string"
+                }
+              ],
+              "legend": "",
+              "disabled": true,
+              "stepInterval": 60
+            }
+          },
+          {
+            "type": "builder_formula",
+            "spec": {
+              "name": "F1",
+              "expression": "A / (A + B) * 100",
+              "legend": "{{k8s.node.name}}"
+            }
+          }
+        ]
+      },
+      "selectedQueryName": "F1",
+      "thresholds": {
+        "kind": "basic",
+        "spec": [
+          {
+            "name": "critical",
+            "op": "above",
+            "target": 90,
+            "matchType": "all_the_times",
+            "channels": [
+              "payin: e-mail"
+            ]
+          }
+        ]
+      }
+    },
+    "evaluation": {
+      "kind": "rolling",
+      "spec": {
+        "evalWindow": "5m",
+        "frequency": "1m"
+      }
+    },
+    "notificationSettings": {
+      "groupBy": [
+        "k8s.node.name"
+      ],
+      "renotify": {
+        "enabled": true,
+        "interval": "4h",
+        "alertStates": [
+          "firing"
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": "v2alpha1",
+    "alert": "payin: réplica do PostgreSQL atrasada",
+    "alertType": "METRIC_BASED_ALERT",
+    "ruleType": "threshold_rule",
+    "description": "Atraso da réplica acima do limite, em segundos, por 5 minutos.",
+    "labels": {
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Réplica {{$pod}} atrasada em {{$deployment.environment.name}}",
+      "description": "Atraso da réplica acima do limite, em segundos, por 5 minutos. Valor: {{$value}}; limite: {{$threshold}}."
+    },
+    "condition": {
+      "compositeQuery": {
+        "queryType": "builder",
+        "panelType": "graph",
+        "unit": "s",
+        "queries": [
+          {
+            "type": "builder_query",
+            "spec": {
+              "name": "A",
+              "signal": "metrics",
+              "aggregations": [
+                {
+                  "metricName": "cnpg_pg_replication_lag",
+                  "timeAggregation": "latest",
+                  "spaceAggregation": "max"
+                }
+              ],
+              "groupBy": [
+                {
+                  "name": "deployment.environment.name",
+                  "fieldContext": "resource",
+                  "fieldDataType": "string"
+                },
+                {
+                  "name": "pod",
+                  "fieldContext": "attribute",
+                  "fieldDataType": "string"
+                }
+              ],
+              "legend": "{{deployment.environment.name}} {{pod}}",
+              "stepInterval": 60
+            }
+          }
+        ]
+      },
+      "selectedQueryName": "A",
+      "thresholds": {
+        "kind": "basic",
+        "spec": [
+          {
+            "name": "warning",
+            "op": "above",
+            "target": 60,
+            "matchType": "all_the_times",
+            "channels": [
+              "payin: e-mail"
+            ]
+          }
+        ]
+      }
+    },
+    "evaluation": {
+      "kind": "rolling",
+      "spec": {
+        "evalWindow": "5m",
+        "frequency": "1m"
+      }
+    },
+    "notificationSettings": {
+      "groupBy": [
+        "deployment.environment.name",
+        "pod"
+      ],
+      "renotify": {
+        "enabled": true,
+        "interval": "4h",
+        "alertStates": [
+          "firing"
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": "v2alpha1",
+    "alert": "payin: consumo do Kafka atrasado",
+    "alertType": "METRIC_BASED_ALERT",
+    "ruleType": "threshold_rule",
+    "description": "Mensagens sem consumo acima do limite por 10 minutos.",
+    "labels": {
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Grupo {{$group}} atrasado em {{$kafka.cluster.alias}}",
+      "description": "Mensagens sem consumo acima do limite por 10 minutos. Valor: {{$value}}; limite: {{$threshold}}."
+    },
+    "condition": {
+      "compositeQuery": {
+        "queryType": "builder",
+        "panelType": "graph",
+        "unit": "",
+        "queries": [
+          {
+            "type": "builder_query",
+            "spec": {
+              "name": "A",
+              "signal": "metrics",
+              "aggregations": [
+                {
+                  "metricName": "kafka.consumer_group.lag_sum",
+                  "timeAggregation": "latest",
+                  "spaceAggregation": "max"
+                }
+              ],
+              "groupBy": [
+                {
+                  "name": "kafka.cluster.alias",
+                  "fieldContext": "attribute",
+                  "fieldDataType": "string"
+                },
+                {
+                  "name": "group",
+                  "fieldContext": "attribute",
+                  "fieldDataType": "string"
+                },
+                {
+                  "name": "topic",
+                  "fieldContext": "attribute",
+                  "fieldDataType": "string"
+                }
+              ],
+              "legend": "{{kafka.cluster.alias}} {{group}} {{topic}}",
+              "stepInterval": 60
+            }
+          }
+        ]
+      },
+      "selectedQueryName": "A",
+      "thresholds": {
+        "kind": "basic",
+        "spec": [
+          {
+            "name": "warning",
+            "op": "above",
+            "target": 1000,
+            "matchType": "all_the_times",
+            "channels": [
+              "payin: e-mail"
+            ]
+          }
+        ]
+      }
+    },
+    "evaluation": {
+      "kind": "rolling",
+      "spec": {
+        "evalWindow": "10m",
+        "frequency": "1m"
+      }
+    },
+    "notificationSettings": {
+      "groupBy": [
+        "kafka.cluster.alias",
+        "group",
+        "topic"
+      ],
+      "renotify": {
+        "enabled": true,
+        "interval": "4h",
+        "alertStates": [
+          "firing"
+        ]
+      }
+    }
+  }
+]
