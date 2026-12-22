@@ -1,0 +1,18 @@
+# Prova do caminho cofre → ambiente (quickstart US3). O valor inicial vem do tofu/openbao.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: exemplo
+  namespace: payin-dev
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao-dev
+  target:
+    name: exemplo
+  data:
+    - secretKey: value
+      remoteRef:
+        key: dev/exemplo
+        property: value
