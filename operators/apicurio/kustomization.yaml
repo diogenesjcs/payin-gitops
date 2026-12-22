@@ -1,0 +1,36 @@
+# Operador do Apicurio Registry 3 (ADR-0016; spec 005, research R2). Não há chart: o manifesto da
+# versão é lido da tag e ajustado aqui (namespace e namespaces vigiados).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: apicurio-system
+resources:
+  - https://raw.githubusercontent.com/Apicurio/apicurio-registry/3.4.1/operator/install/apicurio-registry-operator-3.4.1.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: apicurio-registry-operator-v3.4.1
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: apicurio-registry-operator-v3.4.1
+      spec:
+        template:
+          spec:
+            containers:
+              - name: apicurio-registry-operator
+                imagePullPolicy: IfNotPresent
+                env:
+                  - name: APICURIO_OPERATOR_WATCHED_NAMESPACES
+                    value: payin-dev,payin-hml
+                    valueFrom: null
+                resources:
+                  requests: {cpu: 20m, memory: 128Mi}
+                  limits: {memory: 384Mi}
+  - target:
+      kind: ClusterRoleBinding
+      name: apicurio-registry-operator-clusterrolebinding
+    patch: |-
+      - op: replace
+        path: /subjects/0/namespace
+        value: apicurio-system

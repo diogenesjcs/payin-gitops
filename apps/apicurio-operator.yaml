@@ -1,0 +1,30 @@
+# Operador do Apicurio Registry 3 (ADR-0016). Onda 2: vigia os ambientes, que precisam existir.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: apicurio-operator
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  source:
+    repoURL: https://gitlab.localtest.me/payin/platform/gitops.git
+    targetRevision: main
+    path: operators/apicurio
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: apicurio-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
