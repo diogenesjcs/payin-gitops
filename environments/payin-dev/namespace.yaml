@@ -4,3 +4,4 @@ metadata:
   name: payin-dev
   labels:
     payin.io/environment: dev
+    payin.io/owner: platform
