@@ -1,7 +1,8 @@
 # gitops
 
 Estado desejado do cluster local `payin`, lido pelo Argo CD (ADR-0007) no padrão *app of apps*.
-Mudanças entram por MR no GitLab (`payin/platform/gitops`); o espelho leva a `main` ao GitHub.
+Mudanças entram por MR no GitLab (`payin/platform/gitops`); o espelho leva a `main` ao GitHub
+(`payin-gitops`), de onde o projeto volta depois de um `task down:purge`.
 
 | Pasta | Conteúdo |
 |---|---|
