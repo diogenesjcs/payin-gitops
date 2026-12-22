@@ -38,6 +38,8 @@ runners:
   secret: gitlab-runner-token
   config: |
     [[runners]]
+      # Long polling do Workhorse: com 1, o runner avisa que pode perder jobs.
+      request_concurrency = 2
       [runners.kubernetes]
         namespace = "{{ .Release.Namespace }}"
         image = "alpine:3.22"
