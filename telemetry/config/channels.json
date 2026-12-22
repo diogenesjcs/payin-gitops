@@ -5,6 +5,7 @@
     "config": {
       "kind": "email",
       "spec": {
+        "sendResolved": true,
         "to": "oncall@payin.test",
         "headers": {
           "Subject": "[{{ .Status }}] {{ .CommonLabels.alertname }}"
