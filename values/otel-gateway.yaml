@@ -173,6 +173,7 @@ config:
         # credencial de Authorization
         - '(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}'
     # Onde o processador acima não chega: texto livre, nome do span e eventos.
+    # Valores antes de "chave: valor": senão "Authorization: Bearer x" perderia só a palavra Bearer.
     transform/texto:
       error_mode: ignore
       log_statements:
@@ -180,8 +181,6 @@ config:
           conditions:
             - IsString(log.body)
           statements:
-            - 'replace_pattern(log.body, "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)\\d{11,19}\\b", "$$1$$2****")'
-            - 'replace_pattern(log.body, "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
             - 'replace_pattern(log.body, "\\b(?:4\\d{3}|5\\d{3}|2[2-7]\\d{2}|6\\d{3})[ -]?\\d{4}[ -]?\\d{4}[ -]?\\d{4}\\b", "****")'
             - 'replace_pattern(log.body, "\\b3[47]\\d{2}[ -]?\\d{6}[ -]?\\d{5}\\b", "****")'
             - 'replace_pattern(log.body, "\\b3[0689]\\d{2}[ -]?\\d{6}[ -]?\\d{4}\\b", "****")'
@@ -189,11 +188,11 @@ config:
             - 'replace_pattern(log.body, "\\b[0-9A-Z]{2}\\.[0-9A-Z]{3}\\.[0-9A-Z]{3}/[0-9A-Z]{4}-\\d{2}\\b", "****")'
             - 'replace_pattern(log.body, "\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*", "****")'
             - 'replace_pattern(log.body, "(?i)\\b(?:bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", "****")'
+            - 'replace_pattern(log.body, "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)(?:\\d{11,19}|[0-9A-Z]{12}\\d{2})\\b", "$$1$$2****")'
+            - 'replace_pattern(log.body, "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
       trace_statements:
         - context: span
           statements:
-            - 'replace_pattern(span.name, "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)\\d{11,19}\\b", "$$1$$2****")'
-            - 'replace_pattern(span.name, "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
             - 'replace_pattern(span.name, "\\b(?:4\\d{3}|5\\d{3}|2[2-7]\\d{2}|6\\d{3})[ -]?\\d{4}[ -]?\\d{4}[ -]?\\d{4}\\b", "****")'
             - 'replace_pattern(span.name, "\\b3[47]\\d{2}[ -]?\\d{6}[ -]?\\d{5}\\b", "****")'
             - 'replace_pattern(span.name, "\\b3[0689]\\d{2}[ -]?\\d{6}[ -]?\\d{4}\\b", "****")'
@@ -201,8 +200,8 @@ config:
             - 'replace_pattern(span.name, "\\b[0-9A-Z]{2}\\.[0-9A-Z]{3}\\.[0-9A-Z]{3}/[0-9A-Z]{4}-\\d{2}\\b", "****")'
             - 'replace_pattern(span.name, "\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*", "****")'
             - 'replace_pattern(span.name, "(?i)\\b(?:bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", "****")'
-            - 'replace_pattern(span.status.message, "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)\\d{11,19}\\b", "$$1$$2****")'
-            - 'replace_pattern(span.status.message, "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
+            - 'replace_pattern(span.name, "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)(?:\\d{11,19}|[0-9A-Z]{12}\\d{2})\\b", "$$1$$2****")'
+            - 'replace_pattern(span.name, "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
             - 'replace_pattern(span.status.message, "\\b(?:4\\d{3}|5\\d{3}|2[2-7]\\d{2}|6\\d{3})[ -]?\\d{4}[ -]?\\d{4}[ -]?\\d{4}\\b", "****")'
             - 'replace_pattern(span.status.message, "\\b3[47]\\d{2}[ -]?\\d{6}[ -]?\\d{5}\\b", "****")'
             - 'replace_pattern(span.status.message, "\\b3[0689]\\d{2}[ -]?\\d{6}[ -]?\\d{4}\\b", "****")'
@@ -210,6 +209,8 @@ config:
             - 'replace_pattern(span.status.message, "\\b[0-9A-Z]{2}\\.[0-9A-Z]{3}\\.[0-9A-Z]{3}/[0-9A-Z]{4}-\\d{2}\\b", "****")'
             - 'replace_pattern(span.status.message, "\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*", "****")'
             - 'replace_pattern(span.status.message, "(?i)\\b(?:bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", "****")'
+            - 'replace_pattern(span.status.message, "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)(?:\\d{11,19}|[0-9A-Z]{12}\\d{2})\\b", "$$1$$2****")'
+            - 'replace_pattern(span.status.message, "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
         - context: spanevent
           statements:
             - 'replace_all_patterns(spanevent.attributes, "value", "\\b(?:4\\d{3}|5\\d{3}|2[2-7]\\d{2}|6\\d{3})[ -]?\\d{4}[ -]?\\d{4}[ -]?\\d{4}\\b", "****")'
@@ -219,7 +220,7 @@ config:
             - 'replace_all_patterns(spanevent.attributes, "value", "\\b[0-9A-Z]{2}\\.[0-9A-Z]{3}\\.[0-9A-Z]{3}/[0-9A-Z]{4}-\\d{2}\\b", "****")'
             - 'replace_all_patterns(spanevent.attributes, "value", "\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*", "****")'
             - 'replace_all_patterns(spanevent.attributes, "value", "(?i)\\b(?:bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", "****")'
-            - 'replace_all_patterns(spanevent.attributes, "value", "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)\\d{11,19}\\b", "$$1$$2****")'
+            - 'replace_all_patterns(spanevent.attributes, "value", "(?i)\\b(cpf|cnpj|documento?|tax[_-]?id|card[_-]?number|pan)(\"?\\s*[:=]\\s*\"?)(?:\\d{11,19}|[0-9A-Z]{12}\\d{2})\\b", "$$1$$2****")'
             - 'replace_all_patterns(spanevent.attributes, "value", "(?i)\\b(authorization|passw(?:or)?d|senha|secret|cookie|api[_-]?key|(?:access|refresh|id|auth|session)?[_-]?token)(\"?\\s*[:=]\\s*\"?)[^\\s\",;}]+", "$$1$$2****")'
     tail_sampling:
       decision_wait: 10s
@@ -228,22 +229,22 @@ config:
         - {name: erros, type: status_code, status_code: {status_codes: [ERROR]}}
         - {name: lentos, type: latency, latency: {threshold_ms: 1000}}
         - {name: demais, type: probabilistic, probabilistic: {sampling_percentage: 20}}
-    batch:
-      timeout: 2s
 
   exporters:
     debug: null
     otlp_grpc/signoz:
       endpoint: signoz-otel-collector:4317
       tls: {insecure: true}
-      sending_queue: {queue_size: 2000}
+      # Agrupa no exportador: o processador batch está obsoleto.
+      sending_queue:
+        batch: {flush_timeout: 2s, min_size: 2000, max_size: 8000}
       retry_on_failure: {max_elapsed_time: 300s}
 
   service:
     pipelines:
       logs:
         receivers: [otlp]
-        processors: [memory_limiter, k8s_attributes, transform/ambiente, transform/json, redaction, transform/texto, batch]
+        processors: [memory_limiter, k8s_attributes, transform/ambiente, transform/json, redaction, transform/texto]
         exporters: [otlp_grpc/signoz]
       traces:
         receivers: [otlp]
@@ -251,13 +252,12 @@ config:
         exporters: [span_metrics, forward/amostragem]
       traces/amostrados:
         receivers: [forward/amostragem]
-        processors: [tail_sampling, batch]
+        processors: [tail_sampling]
         exporters: [otlp_grpc/signoz]
       metrics:
         receivers: [otlp, k8s_cluster, prometheus, kafka_metrics/dev, kafka_metrics/hml]
-        processors: [memory_limiter, k8s_attributes, transform/ambiente, batch]
+        processors: [memory_limiter, k8s_attributes, transform/ambiente]
         exporters: [otlp_grpc/signoz]
       metrics/spans:
         receivers: [span_metrics]
-        processors: [batch]
         exporters: [otlp_grpc/signoz]
