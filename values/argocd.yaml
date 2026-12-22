@@ -31,6 +31,33 @@ configs:
         end
       end
       return hs
+    # Dados (spec 005, research R11): saúde pelo status que os operadores publicam.
+    resource.customizations.health.registry.apicur.io_ApicurioRegistry3: |
+      hs = {status = "Progressing", message = "aguardando o operador"}
+      if obj.status ~= nil and obj.status.conditions ~= nil then
+        for _, c in ipairs(obj.status.conditions) do
+          if c.type == "Ready" then
+            if c.status == "True" then
+              hs.status = "Healthy"
+            elseif c.status == "False" and obj.metadata.generation == obj.status.observedGeneration then
+              hs.status = "Degraded"
+            end
+            hs.message = c.message or ""
+          end
+        end
+      end
+      return hs
+    resource.customizations.health.postgresql.cnpg.io_Database: |
+      hs = {status = "Progressing", message = ""}
+      if obj.status ~= nil then
+        if obj.status.applied == true then
+          hs.status = "Healthy"
+        elseif obj.status.applied == false then
+          hs.status = "Degraded"
+        end
+        hs.message = obj.status.message or ""
+      end
+      return hs
   rbac:
     policy.default: role:readonly
     policy.csv: |
