@@ -1,0 +1,263 @@
+{
+  "name": "payin-kafka",
+  "schemaVersion": "v6",
+  "tags": [
+    {
+      "key": "origem",
+      "value": "gitops"
+    }
+  ],
+  "spec": {
+    "display": {
+      "name": "payin: kafka",
+      "description": "Kafka de dev e hml (Strimzi)."
+    },
+    "duration": "1h",
+    "refreshInterval": "1m",
+    "variables": [],
+    "links": [],
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/brokers"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/particoes"
+              }
+            },
+            {
+              "x": 0,
+              "y": 7,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/offset"
+              }
+            },
+            {
+              "x": 6,
+              "y": 7,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/atraso"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "panels": {
+      "brokers": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Brokers",
+            "description": "Esperado: 1 por ambiente"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "kafka.brokers",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "kafka.cluster.alias",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{kafka.cluster.alias}}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "particoes": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Partições por tópico",
+            "description": ""
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "kafka.topic.partitions",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "kafka.cluster.alias",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string"
+                      },
+                      {
+                        "name": "topic",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{kafka.cluster.alias}} {{topic}}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "offset": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Mensagens por tópico",
+            "description": "Soma do último offset das partições"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "kafka.partition.current_offset",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "sum"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "kafka.cluster.alias",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string"
+                      },
+                      {
+                        "name": "topic",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{kafka.cluster.alias}} {{topic}}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "atraso": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Atraso de consumo por grupo",
+            "description": "Vazio enquanto nenhum grupo de consumo existir"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "kafka.consumer_group.lag_sum",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "kafka.cluster.alias",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string"
+                      },
+                      {
+                        "name": "group",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string"
+                      },
+                      {
+                        "name": "topic",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{kafka.cluster.alias}} {{group}} {{topic}}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,474 @@
+{
+  "name": "payin-cluster",
+  "schemaVersion": "v6",
+  "tags": [
+    {
+      "key": "origem",
+      "value": "gitops"
+    }
+  ],
+  "spec": {
+    "display": {
+      "name": "payin: cluster",
+      "description": "Nós e pods do cluster local."
+    },
+    "duration": "1h",
+    "refreshInterval": "1m",
+    "variables": [],
+    "links": [],
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/cpu-no"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/memoria-no"
+              }
+            },
+            {
+              "x": 0,
+              "y": 7,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/disco-no"
+              }
+            },
+            {
+              "x": 6,
+              "y": 7,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/cpu-pod"
+              }
+            },
+            {
+              "x": 0,
+              "y": 14,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/memoria-pod"
+              }
+            },
+            {
+              "x": 6,
+              "y": 14,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/disco-pod"
+              }
+            },
+            {
+              "x": 0,
+              "y": 21,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/reinicios"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "panels": {
+      "cpu-no": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "CPU por nó",
+            "description": "Núcleos em uso"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "k8s.node.cpu.usage",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "k8s.node.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{k8s.node.name}}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "memoria-no": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Memória por nó",
+            "description": "Memória em uso (working set)"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "formatting": {
+                "unit": "bytes"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "k8s.node.memory.working_set",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "k8s.node.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{k8s.node.name}}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "disco-no": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Disco por nó",
+            "description": "No kind, os nós dividem o disco da estação"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "formatting": {
+                "unit": "bytes"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "k8s.node.filesystem.usage",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "k8s.node.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{k8s.node.name}}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "cpu-pod": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "CPU por pod (10 maiores)",
+            "description": "Núcleos em uso"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "k8s.pod.cpu.usage",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "k8s.namespace.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      },
+                      {
+                        "name": "k8s.pod.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{k8s.namespace.name}}/{{k8s.pod.name}}",
+                    "limit": 10,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "max(k8s.pod.cpu.usage)"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "memoria-pod": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Memória por pod (10 maiores)",
+            "description": "Memória em uso (working set)"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "formatting": {
+                "unit": "bytes"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "k8s.pod.memory.working_set",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "k8s.namespace.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      },
+                      {
+                        "name": "k8s.pod.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{k8s.namespace.name}}/{{k8s.pod.name}}",
+                    "limit": 10,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "max(k8s.pod.memory.working_set)"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "disco-pod": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Disco efêmero por pod (10 maiores)",
+            "description": "Sem os volumes persistentes"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "formatting": {
+                "unit": "bytes"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "k8s.pod.filesystem.usage",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "k8s.namespace.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      },
+                      {
+                        "name": "k8s.pod.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{k8s.namespace.name}}/{{k8s.pod.name}}",
+                    "limit": 10,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "max(k8s.pod.filesystem.usage)"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "reinicios": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Reinícios por pod (10 maiores)",
+            "description": "Total desde a criação do pod"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "k8s.container.restarts",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "k8s.namespace.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      },
+                      {
+                        "name": "k8s.pod.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{k8s.namespace.name}}/{{k8s.pod.name}}",
+                    "limit": 10,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "max(k8s.container.restarts)"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

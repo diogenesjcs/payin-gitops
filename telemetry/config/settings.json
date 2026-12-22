@@ -1,0 +1,4 @@
+{
+  "retentionDays": {"logs": 3, "traces": 3, "metrics": 7},
+  "mayBeEmpty": ["payin-kafka/atraso"]
+}

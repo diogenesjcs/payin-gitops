@@ -1,0 +1,17 @@
+# Painéis, regras, canal e retenção do SigNoz (spec 006, research R8). O nome do ConfigMap leva o hash do
+# conteúdo: mudança no Git troca o Job, que roda de novo.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: observability
+resources:
+  - job.yaml
+configMapGenerator:
+  - name: telemetry-config
+    files:
+      - apply.py
+      - settings.json
+      - channels.json
+      - rules.json
+      - dashboard-cluster.json
+      - dashboard-kafka.json
+      - dashboard-postgresql.json

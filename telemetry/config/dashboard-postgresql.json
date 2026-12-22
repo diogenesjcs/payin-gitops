@@ -1,0 +1,266 @@
+{
+  "name": "payin-postgresql",
+  "schemaVersion": "v6",
+  "tags": [
+    {
+      "key": "origem",
+      "value": "gitops"
+    }
+  ],
+  "spec": {
+    "display": {
+      "name": "payin: postgresql",
+      "description": "PostgreSQL de dev e hml (CloudNativePG)."
+    },
+    "duration": "1h",
+    "refreshInterval": "1m",
+    "variables": [],
+    "links": [],
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/conexoes"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/tamanho"
+              }
+            },
+            {
+              "x": 0,
+              "y": 7,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/atraso"
+              }
+            },
+            {
+              "x": 6,
+              "y": 7,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/replicas"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "panels": {
+      "conexoes": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Conexões por instância",
+            "description": "Todas as bases e estados"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "cnpg_backends_total",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "sum"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "deployment.environment.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      },
+                      {
+                        "name": "pod",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{deployment.environment.name}} {{pod}}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "tamanho": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Tamanho por base",
+            "description": "Maior valor entre as instâncias"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "formatting": {
+                "unit": "bytes"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "cnpg_pg_database_size_bytes",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "deployment.environment.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      },
+                      {
+                        "name": "datname",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{deployment.environment.name}} {{datname}}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "atraso": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Atraso da réplica",
+            "description": "Segundos; na primária é sempre 0"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "formatting": {
+                "unit": "s"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "cnpg_pg_replication_lag",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "deployment.environment.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      },
+                      {
+                        "name": "pod",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{deployment.environment.name}} {{pod}}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "replicas": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Réplicas conectadas",
+            "description": "Esperado: 1 por ambiente"
+          },
+          "links": [],
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "cnpg_pg_replication_streaming_replicas",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "groupBy": [
+                      {
+                        "name": "deployment.environment.name",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string"
+                      }
+                    ],
+                    "legend": "{{deployment.environment.name}}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
