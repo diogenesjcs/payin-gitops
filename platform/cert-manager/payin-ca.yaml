@@ -1,0 +1,26 @@
+# CA local (kv/platform/ca) para o ClusterIssuer (ADR-0010; research R7).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: payin-ca
+  namespace: cert-manager
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao-platform
+  target:
+    name: payin-ca
+    template:
+      type: kubernetes.io/tls
+  dataFrom:
+    - extract:
+        key: platform/ca
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: payin-ca
+spec:
+  ca:
+    secretName: payin-ca

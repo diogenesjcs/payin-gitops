@@ -1,0 +1,6 @@
+# Envoy Gateway (ADR-0009). O Envoy de cada Gateway é configurado pelo EnvoyProxy em platform/.
+deployment:
+  envoyGateway:
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
