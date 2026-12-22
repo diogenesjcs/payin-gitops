@@ -67,7 +67,7 @@
         "spec": {
           "display": {
             "name": "Brokers",
-            "description": "Esperado: 1 por ambiente"
+            "description": "Esperado: 1 em dev e 3 em hml"
           },
           "links": [],
           "plugin": {
