@@ -1,0 +1,16 @@
+# Conta de serviço da prova (task data:probe do payin-infra): escreve schemas como payin-devs.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: apicurio-probe
+  namespace: payin-dev
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao-dev
+  target:
+    name: apicurio-probe
+  dataFrom:
+    - extract:
+        key: dev/apicurio/probe
