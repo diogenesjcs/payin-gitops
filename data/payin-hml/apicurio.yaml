@@ -73,8 +73,10 @@ spec:
       # Papéis pela claim groups do realm corp; CA local para falar com o Keycloak.
       - name: QUARKUS_OIDC_ROLES_ROLE_CLAIM_PATH
         value: groups
-      - name: QUARKUS_TLS_TRUST_STORE_PEM_CERTS
+      - name: QUARKUS_TLS_PAYIN_CA_TRUST_STORE_PEM_CERTS
         value: /etc/payin-ca/ca.crt
+      - name: QUARKUS_OIDC_TLS_TLS_CONFIGURATION_NAME
+        value: payin-ca
     podTemplateSpec:
       metadata:
         labels:
