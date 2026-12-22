@@ -1,0 +1,53 @@
+# GitLab Runner (ADR-0006): runner da instância, registrado pelo tofu/gitlab; jobs viram pods em
+# gitlab-runner. DinD (tag integration) fica para a F3.
+gitlabUrl: https://gitlab.localtest.me/
+# CA local (gitlab.localtest.me.crt), do ExternalSecret gitlab-runner-certs.
+certsSecretName: gitlab-runner-certs
+concurrent: 4
+
+rbac:
+  create: true
+  rules:
+    - resources: ["events"]
+      verbs: ["list", "watch"]
+    - resources: ["pods"]
+      verbs: ["create", "delete", "get", "list", "watch"]
+    - apiGroups: [""]
+      resources: ["pods/attach", "pods/exec"]
+      verbs: ["get", "create", "patch", "delete"]
+    - apiGroups: [""]
+      resources: ["pods/log"]
+      verbs: ["get", "list"]
+    - resources: ["secrets"]
+      verbs: ["create", "delete", "get", "update"]
+    - resources: ["serviceaccounts"]
+      verbs: ["get"]
+    - resources: ["services"]
+      verbs: ["create", "get"]
+    - resources: ["configmaps"]
+      verbs: ["create", "delete", "get", "update"]
+serviceAccount:
+  create: true
+
+resources:
+  requests: {cpu: 10m, memory: 64Mi}
+  limits: {memory: 256Mi}
+
+runners:
+  # runner-token do ExternalSecret gitlab-runner-token (kv/platform/gitlab-runner/token).
+  secret: gitlab-runner-token
+  config: |
+    [[runners]]
+      [runners.kubernetes]
+        namespace = "{{ .Release.Namespace }}"
+        image = "alpine:3.22"
+        cpu_request = "100m"
+        cpu_limit = "1"
+        memory_request = "128Mi"
+        memory_limit = "1Gi"
+        helper_cpu_request = "50m"
+        helper_memory_request = "64Mi"
+        helper_memory_limit = "256Mi"
+        service_cpu_request = "50m"
+        service_memory_request = "64Mi"
+        service_memory_limit = "512Mi"

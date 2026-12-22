@@ -1,0 +1,5 @@
+# Nasce com a plataforma: os ExternalSecrets do Runner (onda 0) vêm antes do chart (onda 1).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitlab-runner
