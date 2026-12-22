@@ -132,19 +132,18 @@ spec:
         - name: registry-ui-service
           port: 8080
 ---
-# Regra global COMPATIBILITY=BACKWARD (o CRD não tem campo): cria ou corrige pela API a cada sync.
+# Regra global COMPATIBILITY=BACKWARD (o CRD não tem campo): cria ou corrige pela API. Job comum na
+# onda 1, depois do registry saudável; roda a cada criação (recriação do cluster). Não é hook, para
+# não prender sincronizações seguintes se falhar.
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: registry-global-rules
   namespace: payin-dev
   annotations:
-    argocd.argoproj.io/hook: PostSync
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   backoffLimit: 10
-  activeDeadlineSeconds: 600
-  ttlSecondsAfterFinished: 3600
   template:
     metadata:
       labels:
