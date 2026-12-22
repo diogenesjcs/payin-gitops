@@ -1,4 +1,5 @@
-# SigNoz com ClickHouse (ADR-0019; spec 006, research R2). Onda 2: depois do namespace, dos segredos e da
+# SigNoz com ClickHouse (ADR-0019; spec 006, research R2). Onda 3, em paralelo com os dados: sozinho na 2,
+# segurava a recriação por uns 4 min. Usa o namespace, os segredos e a
 # rede em platform/observability.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -6,7 +7,7 @@ metadata:
   name: signoz
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: "2"
+    argocd.argoproj.io/sync-wave: "3"
 spec:
   project: default
   sources:
