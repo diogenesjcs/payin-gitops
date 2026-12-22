@@ -1,0 +1,36 @@
+# Coletor de nó (ADR-0019; spec 006, research R3): logs dos pods, métricas do nó e do kubelet.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: otel-agent
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: default
+  sources:
+    - repoURL: ghcr.io/open-telemetry/opentelemetry-helm-charts
+      chart: opentelemetry-collector
+      targetRevision: 0.185.0
+      helm:
+        releaseName: otel-agent
+        valueFiles:
+          - $values/values/otel-agent.yaml
+    - repoURL: https://gitlab.localtest.me/payin/platform/gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: observability
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

@@ -1,0 +1,16 @@
+# Repositório OCI público dos charts do OpenTelemetry (sem credencial). O endereço no github.io aparece em
+# listas de bloqueio de DNS por causa do nome "telemetry"; o OCI é a mesma publicação oficial.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: repo-opentelemetry
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+stringData:
+  type: helm
+  name: opentelemetry
+  url: ghcr.io/open-telemetry/opentelemetry-helm-charts
+  enableOCI: "true"
