@@ -43,6 +43,9 @@ spec:
   app:
     ingress:
       enabled: false
+    # As políticas do operador aceitam qualquer origem; valem as do ambiente (spec 005, US5-2).
+    networkPolicy:
+      enabled: false
     storage:
       type: postgresql
       sql:
@@ -97,6 +100,8 @@ spec:
               secretName: payin-ca
   ui:
     ingress:
+      enabled: false
+    networkPolicy:
       enabled: false
     env:
       - name: REGISTRY_API_URL

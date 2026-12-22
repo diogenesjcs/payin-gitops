@@ -5,3 +5,6 @@ watchNamespaces:
 resources:
   requests: {cpu: 50m, memory: 192Mi}
   limits: {memory: 384Mi}
+# As políticas geradas abrem o listener e as portas do Entity Operator a qualquer origem; valem as do
+# ambiente: mesmo namespace e entrada de strimzi-system (spec 005, US5-2).
+generateNetworkPolicy: false
