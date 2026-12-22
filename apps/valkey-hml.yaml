@@ -1,0 +1,40 @@
+# Valkey de payin-hml (ADR-0017; spec 005, research R6): 1 instância, sem persistência (cache), ACL com
+# o usuário default e a senha do Secret valkey-users (data-hml). Onda 3, junto com os dados.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: valkey-hml
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: default
+  source:
+    repoURL: https://valkey.io/valkey-helm/
+    chart: valkey
+    targetRevision: 1.1.1
+    helm:
+      releaseName: valkey
+      valuesObject:
+        auth:
+          enabled: true
+          usersExistingSecret: valkey-users
+          aclUsers:
+            default:
+              permissions: "~* &* +@all"
+        resources:
+          requests: {cpu: 20m, memory: 32Mi}
+          limits: {memory: 128Mi}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: payin-hml
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
