@@ -58,6 +58,29 @@ spec:
           - name: wildcard-localtest-me
       allowedRoutes:
         namespaces:
+          from: All    # Endereços por ambiente (convenções §1): o curinga *.localtest.me não cobre dois níveis.
+    - name: https-dev
+      protocol: HTTPS
+      port: 443
+      hostname: "*.dev.localtest.me"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: wildcard-dev-localtest-me
+      allowedRoutes:
+        namespaces:
+          from: All
+    # Endereços por ambiente (convenções §1): o curinga *.localtest.me não cobre dois níveis.
+    - name: https-hml
+      protocol: HTTPS
+      port: 443
+      hostname: "*.hml.localtest.me"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: wildcard-hml-localtest-me
+      allowedRoutes:
+        namespaces:
           from: All
 ---
 # Certificado curinga da borda do cluster, emitido pela CA local.
@@ -70,6 +93,42 @@ spec:
   secretName: wildcard-localtest-me
   dnsNames:
     - "*.localtest.me"
+  issuerRef:
+    kind: ClusterIssuer
+    name: payin-ca
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  duration: 2160h
+  renewBefore: 720h
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-dev-localtest-me
+  namespace: envoy-gateway-system
+spec:
+  secretName: wildcard-dev-localtest-me
+  dnsNames:
+    - "*.dev.localtest.me"
+  issuerRef:
+    kind: ClusterIssuer
+    name: payin-ca
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  duration: 2160h
+  renewBefore: 720h
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-hml-localtest-me
+  namespace: envoy-gateway-system
+spec:
+  secretName: wildcard-hml-localtest-me
+  dnsNames:
+    - "*.hml.localtest.me"
   issuerRef:
     kind: ClusterIssuer
     name: payin-ca
