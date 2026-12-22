@@ -57,3 +57,59 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: envoy-gateway-system
+---
+# Dados (spec 005, research R7): instance manager do CloudNativePG, Entity Operator do Strimzi e
+# TokenReview do Apicurio falam com a API do Kubernetes (Service 10.96.0.1:443 → nó:6443).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-apiserver
+  namespace: payin-dev
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.96.0.1/32
+      ports:
+        - {protocol: TCP, port: 443}
+    - ports:
+        - {protocol: TCP, port: 6443}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-from-operators
+  namespace: payin-dev
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: strimzi-system
+---
+# Só o Apicurio sai do cluster, em 443, para o Keycloak pela borda corporativa; redes de pods e de
+# serviços ficam de fora, então o outro ambiente continua inalcançável.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-registry-egress
+  namespace: payin-dev
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/part-of: apicurio-registry
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.244.0.0/16, 10.96.0.0/12]
+      ports:
+        - {protocol: TCP, port: 443}
