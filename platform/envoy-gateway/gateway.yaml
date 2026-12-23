@@ -6,6 +6,35 @@ metadata:
   name: payin
   namespace: envoy-gateway-system
 spec:
+  telemetry:
+    accessLog:
+      settings:
+        # Os campos padrão do Envoy Gateway, com o caminho sem a query string: ela pode trazer dado pessoal
+        # (constituição dos serviços, P4; payin-infra, spec 008).
+        - format:
+            type: JSON
+            json:
+              start_time: "%START_TIME%"
+              method: "%REQ(:METHOD)%"
+              path: "%REQ_WITHOUT_QUERY(X-ENVOY-ORIGINAL-PATH?:PATH)%"
+              protocol: "%PROTOCOL%"
+              response_code: "%RESPONSE_CODE%"
+              response_flags: "%RESPONSE_FLAGS%"
+              response_code_details: "%RESPONSE_CODE_DETAILS%"
+              upstream_transport_failure_reason: "%UPSTREAM_TRANSPORT_FAILURE_REASON%"
+              bytes_received: "%BYTES_RECEIVED%"
+              bytes_sent: "%BYTES_SENT%"
+              duration: "%DURATION%"
+              x-forwarded-for: "%REQ(X-FORWARDED-FOR)%"
+              user-agent: "%REQ(USER-AGENT)%"
+              x-request-id: "%REQ(X-REQUEST-ID)%"
+              ":authority": "%REQ(:AUTHORITY)%"
+              upstream_host: "%UPSTREAM_HOST%"
+              upstream_cluster: "%UPSTREAM_CLUSTER%"
+              route_name: "%ROUTE_NAME%"
+          sinks:
+            - type: File
+              file: {path: /dev/stdout}
   provider:
     type: Kubernetes
     kubernetes:
@@ -58,7 +87,8 @@ spec:
           - name: cluster-localtest-me
       allowedRoutes:
         namespaces:
-          from: All    # Endereços por ambiente (convenções §1): o curinga *.localtest.me não cobre dois níveis.
+          from: All
+    # Endereços por ambiente (convenções §1): o curinga *.localtest.me não cobre dois níveis.
     - name: https-dev
       protocol: HTTPS
       port: 443
@@ -70,7 +100,6 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
-    # Endereços por ambiente (convenções §1): o curinga *.localtest.me não cobre dois níveis.
     - name: https-hml
       protocol: HTTPS
       port: 443
