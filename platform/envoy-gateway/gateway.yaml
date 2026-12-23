@@ -55,7 +55,7 @@ spec:
       tls:
         mode: Terminate
         certificateRefs:
-          - name: wildcard-localtest-me
+          - name: cluster-localtest-me
       allowedRoutes:
         namespaces:
           from: All    # Endereços por ambiente (convenções §1): o curinga *.localtest.me não cobre dois níveis.
@@ -83,16 +83,19 @@ spec:
         namespaces:
           from: All
 ---
-# Certificado curinga da borda do cluster, emitido pela CA local.
+# Certificado dos endereços *.localtest.me atendidos pelo cluster, emitido pela CA local. Lista cada um, sem
+# curinga: o plano corporativo responde no mesmo IP, e com o curinga o navegador reaproveitava a conexão
+# HTTP/2 daqui para o sso.localtest.me, que o Envoy não conhece (404 no login). Endereço novo entra aqui.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: wildcard-localtest-me
+  name: cluster-localtest-me
   namespace: envoy-gateway-system
 spec:
-  secretName: wildcard-localtest-me
+  secretName: cluster-localtest-me
   dnsNames:
-    - "*.localtest.me"
+    - argocd.localtest.me
+    - signoz.localtest.me
   issuerRef:
     kind: ClusterIssuer
     name: payin-ca
