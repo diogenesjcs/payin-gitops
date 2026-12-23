@@ -12,6 +12,7 @@ Mudanças entram por MR no GitLab (`payin/platform/gitops`); o espelho leva a `m
 | `platform/` | Emissor de certificados, `Gateway`, `ClusterSecretStore`s, rotas e segredos de plataforma |
 | `environments/` | Namespaces `payin-dev` e `payin-hml` |
 | `operators/`, `data/` | Operadores e dados de cada ambiente |
+| `services/<nome>/<ambiente>/` | Serviços: `app.yaml` (versão do chart), `values.yaml` (pessoa) e `image.yaml` (pipeline). Pasta nova vira aplicação sozinha |
 | `telemetry/signoz/` | Rota do SigNoz com login no Keycloak |
 | `telemetry/config/` | Painéis, regras de alerta, canal e retenção do SigNoz, aplicados por um `Job` |
 

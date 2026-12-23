@@ -1,0 +1,49 @@
+# Serviços (spec 007, FR-009): uma Application por pasta services/<nome>/<ambiente>, com o chart
+# service-base na versão do app.yaml e os valores da pasta. Serviço novo = pasta nova; nada muda aqui.
+# Onda 2: depois dos dados e dos segredos de cada ambiente.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: services
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://gitlab.localtest.me/payin/platform/gitops.git
+        revision: main
+        files:
+          - path: services/*/*/app.yaml
+        requeueAfterSeconds: 60
+  template:
+    metadata:
+      name: "{{ index .path.segments 1 }}-{{ .path.basename }}"
+      labels:
+        payin.io/environment: "{{ .path.basename }}"
+    spec:
+      project: default
+      sources:
+        - repoURL: registry.localtest.me/payin/platform/charts
+          chart: service-base
+          targetRevision: "{{ .chartVersion }}"
+          helm:
+            releaseName: "{{ index .path.segments 1 }}"
+            valueFiles:
+              - "$values/{{ .path.path }}/values.yaml"
+              - "$values/{{ .path.path }}/image.yaml"
+        - repoURL: https://gitlab.localtest.me/payin/platform/gitops.git
+          targetRevision: main
+          ref: values
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "payin-{{ .path.basename }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 10
+          backoff: {duration: 10s, factor: 2, maxDuration: 3m}
