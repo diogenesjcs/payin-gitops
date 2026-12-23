@@ -1,5 +1,5 @@
 # Escrito pelo pipeline de hello-kotlin; não editar à mão.
 image:
   repository: registry.localtest.me/payin/services/hello-kotlin
-  tag: "0.2.1"
-  digest: sha256:db69da942b6ee6032f96e69d6d5c1b24cf76208a96289298fa79812309e5e678
+  tag: "0.2.2"
+  digest: sha256:36965141d507f1e4c7a3da3256bca00c7f8c62349bc1e57e1bb2e5ee817129dc
