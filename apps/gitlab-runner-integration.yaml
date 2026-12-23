@@ -1,0 +1,36 @@
+# GitLab Runner da tag integration, com Docker-in-Docker (ADR-0006; spec 007), depois da plataforma (token e CA vêm dela).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitlab-runner-integration
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: https://charts.gitlab.io
+      chart: gitlab-runner
+      targetRevision: 0.96.0
+      helm:
+        releaseName: gitlab-runner-integration
+        valueFiles:
+          - $values/values/gitlab-runner-integration.yaml
+    - repoURL: https://gitlab.localtest.me/payin/platform/gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gitlab-runner
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
