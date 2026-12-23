@@ -1,0 +1,65 @@
+# Runner da tag integration (ADR-0006; spec 007, research R2): jobs com Docker-in-Docker. É o único
+# privilegiado, por isso separado: privilégio vale para todos os jobs de um [[runners]].
+gitlabUrl: https://gitlab.localtest.me/
+# CA local (gitlab.localtest.me.crt), do ExternalSecret gitlab-runner-certs.
+certsSecretName: gitlab-runner-certs
+concurrent: 1
+
+rbac:
+  create: true
+  rules:
+    - resources: ["events"]
+      verbs: ["list", "watch"]
+    - resources: ["pods"]
+      verbs: ["create", "delete", "get", "list", "watch"]
+    - apiGroups: [""]
+      resources: ["pods/attach", "pods/exec"]
+      verbs: ["get", "create", "patch", "delete"]
+    - apiGroups: [""]
+      resources: ["pods/log"]
+      verbs: ["get", "list"]
+    - resources: ["secrets"]
+      verbs: ["create", "delete", "get", "update"]
+    - resources: ["serviceaccounts"]
+      verbs: ["get"]
+    - resources: ["services"]
+      verbs: ["create", "get"]
+    - resources: ["configmaps"]
+      verbs: ["create", "delete", "get", "update"]
+serviceAccount:
+  create: true
+
+resources:
+  requests: {cpu: 10m, memory: 64Mi}
+  limits: {memory: 256Mi}
+
+runners:
+  # runner-token do ExternalSecret gitlab-runner-integration-token (kv/platform/gitlab-runner/integration-token).
+  secret: gitlab-runner-integration-token
+  config: |
+    [[runners]]
+      request_concurrency = 1
+      cache_dir = "/cache"
+      [runners.kubernetes]
+        namespace = "{{ .Release.Namespace }}"
+        privileged = true
+        image = "alpine:3.22"
+        cpu_request = "100m"
+        cpu_limit = "2"
+        memory_request = "128Mi"
+        memory_limit = "2Gi"
+        # O job de build pede mais por KUBERNETES_CPU_LIMIT e KUBERNETES_MEMORY_LIMIT.
+        cpu_limit_overwrite_max_allowed = "4"
+        memory_request_overwrite_max_allowed = "2Gi"
+        memory_limit_overwrite_max_allowed = "3Gi"
+        helper_cpu_request = "50m"
+        helper_memory_request = "64Mi"
+        helper_memory_limit = "256Mi"
+        service_cpu_request = "100m"
+        service_memory_request = "64Mi"
+        service_memory_limit = "2Gi"
+        # Cache dos jobs na pasta do nó (spec 007, research R2): sem armazenamento de objetos até a F4.
+        [[runners.kubernetes.volumes.host_path]]
+          name = "ci-cache"
+          mount_path = "/cache"
+          host_path = "/var/cache/gitlab-ci"

@@ -1,0 +1,50 @@
+# Pull das imagens dos serviços no registry do GitLab, só leitura (spec 007, FR-010).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: registry-payin
+  namespace: payin-dev
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao-dev
+  target:
+    name: registry-payin
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: |
+          {"auths":{"registry.localtest.me":{"auth":"{{ printf "%s:%s" .username .password | b64enc }}"}}}
+  dataFrom:
+    - extract:
+        key: dev/registry
+---
+# Keycloak visto pelo Gateway, para validar o JWT dos serviços (ADR-0012; spec 007, FR-008).
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: keycloak
+  namespace: payin-dev
+spec:
+  endpoints:
+    - fqdn:
+        hostname: sso.localtest.me
+        port: 443
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: keycloak
+  namespace: payin-dev
+spec:
+  targetRefs:
+    - group: gateway.envoyproxy.io
+      kind: Backend
+      name: keycloak
+  validation:
+    hostname: sso.localtest.me
+    caCertificateRefs:
+      - group: ""
+        kind: Secret
+        name: payin-ca
