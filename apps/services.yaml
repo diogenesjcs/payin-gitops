@@ -12,12 +12,21 @@ spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
   generators:
-    - git:
-        repoURL: https://gitlab.localtest.me/payin/platform/gitops.git
-        revision: main
-        files:
-          - path: services/*/*/app.yaml
-        requeueAfterSeconds: 60
+    # A aplicação só existe depois que o pipeline grava a primeira imagem do ambiente (image.yaml).
+    - matrix:
+        generators:
+          - git:
+              repoURL: https://gitlab.localtest.me/payin/platform/gitops.git
+              revision: main
+              pathParamPrefix: deployed
+              files:
+                - path: services/*/*/image.yaml
+              requeueAfterSeconds: 60
+          - git:
+              repoURL: https://gitlab.localtest.me/payin/platform/gitops.git
+              revision: main
+              files:
+                - path: "{{ .deployed.path.path }}/app.yaml"
   template:
     metadata:
       name: "{{ index .path.segments 1 }}-{{ .path.basename }}"
