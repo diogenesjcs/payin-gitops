@@ -1,5 +1,0 @@
-# Escrito pelo pipeline de prova-tempo; não editar à mão.
-image:
-  repository: registry.localtest.me/payin/services/prova-tempo
-  tag: "0.1.0"
-  digest: sha256:e2c07688ea712140a61eefa8d780c22e0336830dcbb1c483881afc3909d1955a
